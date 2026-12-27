@@ -136,13 +136,25 @@ export async function runGenieTurn(
       } catch (err: unknown) {
         const status = (err as { status?: number })?.status;
         const msg = err instanceof Error ? err.message : String(err);
-        const isRateLimit = status === 429 || msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED");
-        if (!isRateLimit || attempt === maxRetries) {
+        const isRetryable =
+          status === 429 ||
+          status === 503 ||
+          msg.includes("429") ||
+          msg.includes("503") ||
+          msg.includes("RESOURCE_EXHAUSTED") ||
+          msg.includes("UNAVAILABLE") ||
+          msg.includes("fetch failed") ||
+          msg.includes("ECONNRESET");
+        if (!isRetryable || attempt === maxRetries) {
           throw err;
         }
         const match = msg.match(/retry in (\d+(?:\.\d+)?)s/i) || msg.match(/retryDelay":"(\d+)s"/i);
-        const waitSec = match ? Math.min(Math.ceil(Number(match[1])) + 2, 65) : 15 * (attempt + 1);
-        console.warn(`[Genie] Rate-limited (429). Waiting ${waitSec}s before retry ${attempt + 1}/${maxRetries}...`);
+        const waitSec = match
+          ? Math.min(Math.ceil(Number(match[1])) + 2, 65)
+          : status === 429
+            ? 15 * (attempt + 1)
+            : 4 * (attempt + 1);
+        console.warn(`[Genie] Transient error (${status || "network"}). Waiting ${waitSec}s before retry ${attempt + 1}/${maxRetries}...`);
         await new Promise((r) => setTimeout(r, waitSec * 1000));
       }
     }

@@ -5,14 +5,15 @@ import { ChatPanel } from "./components/ChatPanel";
 import { Sidebar } from "./components/Sidebar";
 import { CartState, ChatMessage, OrderState, UserProfile } from "./types";
 import { fetchCart, fetchOrders, fetchProfile, streamChat } from "./api";
+import { fetchContextualSuggestions } from "./utils/contextSuggestions";
 
 const STORAGE_TOKEN_KEY = "twiggy_genie_token";
 
 const DEFAULT_PROMPTS = [
   "Order something spicy under ₹300 that arrives in 30 minutes",
+  "Bhai spicy veg bhejo under 300",
   "Get me a light Jain lunch",
   "Show me top rated restaurants in my city",
-  "Order 10 paneer biryanis for the office",
 ];
 
 export function App() {
@@ -26,6 +27,35 @@ export function App() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [quickPrompts, setQuickPrompts] = useState<string[]>(DEFAULT_PROMPTS);
+  const [weatherSummary, setWeatherSummary] = useState<string>("");
+  const [voiceOutEnabled, setVoiceOutEnabled] = useState<boolean>(false);
+
+  // Fetch Open-Meteo weather + time-of-day contextual suggestions when user profile loads
+  useEffect(() => {
+    if (!user) return;
+    fetchContextualSuggestions(user.city, user.lat, user.lng, user.budget).then(
+      ({ weatherSummary: summary, prompts }) => {
+        setWeatherSummary(summary);
+        if (prompts.length > 0) setQuickPrompts(prompts);
+      }
+    );
+  }, [user?.city, user?.lat, user?.lng, user?.budget]);
+
+  const speakReply = (text: string) => {
+    if (!voiceOutEnabled || typeof window === "undefined" || !("speechSynthesis" in window)) {
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const plain = text.replace(/[*#`_]/g, "").slice(0, 320);
+      const utter = new SpeechSynthesisUtterance(plain);
+      utter.lang = "en-IN";
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // ignore speech synthesis failures
+    }
+  };
 
   useEffect(() => {
     if (!token) {
@@ -89,8 +119,11 @@ export function App() {
     setMessages((prev) => [...prev, userMsg, assistantMsg]);
     setIsStreaming(true);
 
+    let fullReplyText = "";
+
     await streamChat(token, text, history, {
       onToken: (chunk) => {
+        fullReplyText += chunk;
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId ? { ...m, content: m.content + chunk } : m
@@ -155,6 +188,7 @@ export function App() {
           prev.map((m) => (m.id === assistantId ? { ...m, streaming: false } : m))
         );
         setIsStreaming(false);
+        if (fullReplyText) speakReply(fullReplyText);
       },
       onError: (errMsg) => {
         setMessages((prev) =>
@@ -183,7 +217,10 @@ export function App() {
           isStreaming={isStreaming}
           onSend={handleSend}
           disabled={!user}
-          quickPrompts={DEFAULT_PROMPTS}
+          quickPrompts={quickPrompts}
+          weatherSummary={weatherSummary}
+          voiceOutEnabled={voiceOutEnabled}
+          onToggleVoiceOut={() => setVoiceOutEnabled((v) => !v)}
         />
         <Sidebar
           token={token}
