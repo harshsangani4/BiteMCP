@@ -14,9 +14,10 @@ An end-to-end AI food-ordering platform powered by **Model Context Protocol (Str
 
 ---
 
-## Live URLs (Update After Deployment)
-- **Web App (Vercel)**: `<your-vercel-url>`
-- **Backend & MCP Endpoint (Render / Railway)**: `<your-backend-url>/mcp`
+## Live URLs
+- **Web App (Vercel)**: https://bite-mcp.vercel.app
+- **Backend API (Render)**: https://bitemcp.onrender.com
+- **Remote MCP Endpoint (Streamable HTTP)**: `https://bitemcp.onrender.com/mcp`
 
 ---
 
@@ -56,7 +57,7 @@ npm --prefix client run dev
 
 Mint an isolated user JWT with exact dietary/allergen constraints (valid on both `/mcp` and `/api/*`):
 ```bash
-curl -X POST http://localhost:4000/api/eval/token \
+curl -X POST https://bitemcp.onrender.com/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
 ```
@@ -74,7 +75,7 @@ Response (`200 OK`):
 npx @modelcontextprotocol/inspector
 ```
 - **Transport**: Streamable HTTP
-- **URL**: `http://localhost:4000/mcp` (or `https://<your-backend-url>/mcp`)
+- **URL**: `https://bitemcp.onrender.com/mcp`
 - **Header**: `Authorization: Bearer <token-from-eval-token>`
 
 ### Claude Desktop (`claude_desktop_config.json`)
@@ -85,7 +86,7 @@ npx @modelcontextprotocol/inspector
       "command": "npx",
       "args": [
         "mcp-remote",
-        "https://<your-backend-url>/mcp",
+        "https://bitemcp.onrender.com/mcp",
         "--header",
         "Authorization: Bearer <YOUR_JWT_TOKEN>"
       ]
