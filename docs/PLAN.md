@@ -1,0 +1,22 @@
+# Twiggy Genie — Modular Implementation Plan
+
+> Keep this file concise. Each phase is built, verified, logged in `BUILD_LOG.md`, and committed to Git.
+
+## Stack Decisions
+- **Backend / MCP**: Node.js + TypeScript + Express + `@modelcontextprotocol/sdk` (Streamable HTTP) + Zod
+- **Database**: MongoDB Atlas (Mongoose)
+- **Frontend**: React + Vite + Tailwind CSS
+- **AI Agent**: `gemini-2.5-flash` via `@google/genai` + SSE streaming
+- **Checkpoints**: Git commits per verified milestone + `/docs/BUILD_LOG.md`
+
+## Phases
+- [ ] **Phase 1**: Repo setup, `/docs`, dataset download & inspection, `/server/scripts/seed.ts`
+- [ ] **Phase 2**: Mongoose models (`User`, `Restaurant`, `Dish`, `Cart`, `OrderConfirmation`, `Order`) + Seed verification
+- [ ] **Phase 3**: Code-level guardrails (`guardrails.ts`), commerce service (`commerce.ts`), order simulator (`simulator.ts`) + Unit tests
+- [ ] **Phase 4**: Auth (`/api/auth/*`), Profile (`/api/profile`), Required Eval Token (`/api/eval/token`), Order & Cart REST routes
+- [ ] **Phase 5**: Remote MCP server on `/mcp` (Streamable HTTP, JWT auth, 8 tools) + MCP verification
+- [ ] **Phase 6**: Genie Agent Backend (`POST /api/chat` SSE streaming + Gemini tool-calling)
+- [ ] **Phase 7**: Genie Web App (`/client` 3-panel UI: Header/Profile, Streaming Chat + Tool Trace + Guardrail Badges, Live Cart & SSE Order Tracker)
+- [ ] **Phase 8**: Evaluation Suite (`/server/scripts/run_evals.ts`, 25+ intents, 0 violations, real failure analysis & fix)
+- [ ] **Phase 9**: Deployment readiness, root `README.md`, and `ARCHITECTURE.md`
+- [ ] **Phase 10 (V2 Bonus)**: Hinglish support, Voice Ordering (Web Speech API), Time-of-day & Weather suggestions (Open-Meteo)
