@@ -103,7 +103,11 @@ export async function searchRestaurants(user: IUser, filters: SearchRestaurantsF
     user.lat && user.lng ? { lat: user.lat, lng: user.lng } : getCityCoords(city);
 
   let anyInjection = false;
-  const queryLower = filters.query?.trim().toLowerCase();
+  const queryTokens = (filters.query || "")
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((t) => t.length > 1);
 
   const results = [];
   for (const r of restaurants) {
@@ -119,12 +123,13 @@ export async function searchRestaurants(user: IUser, filters: SearchRestaurantsF
       if (filters.spice_level !== undefined && d.spice_level < filters.spice_level) return false;
       if (filters.min_spice_level !== undefined && d.spice_level < filters.min_spice_level) return false;
       if (filters.max_spice_level !== undefined && d.spice_level > filters.max_spice_level) return false;
-      if (queryLower) {
-        const restMatch =
-          r.name.toLowerCase().includes(queryLower) ||
-          r.cuisine.toLowerCase().includes(queryLower);
-        const dishMatch = d.name.toLowerCase().includes(queryLower);
-        if (!restMatch && !dishMatch) return false;
+      if (queryTokens.length > 0) {
+        const haystack = `${r.name} ${r.cuisine} ${d.name}`.toLowerCase();
+        const allMatch = queryTokens.every((tok) => {
+          const stem = tok.endsWith("s") && tok.length > 3 ? tok.slice(0, -1) : tok;
+          return haystack.includes(tok) || haystack.includes(stem);
+        });
+        if (!allMatch) return false;
       }
       return true;
     });
@@ -137,13 +142,18 @@ export async function searchRestaurants(user: IUser, filters: SearchRestaurantsF
         filters.spice_level !== undefined ||
         filters.min_spice_level !== undefined ||
         filters.max_spice_level !== undefined ||
-        queryLower
+        queryTokens.length > 0
     );
     if (hasDishFilter && matchingDishes.length === 0) continue;
 
+    // Sort matching dishes by price asc when max_price is set, else by rating desc
+    const sortedDishes = [...matchingDishes].sort((a, b) =>
+      filters.max_price !== undefined ? a.price - b.price : b.rating - a.rating
+    );
+
     const minPrep =
-      matchingDishes.length > 0
-        ? Math.min(...matchingDishes.map((d) => d.prep_minutes))
+      sortedDishes.length > 0
+        ? Math.min(...sortedDishes.map((d) => d.prep_minutes))
         : restDishes.length > 0
           ? Math.min(...restDishes.map((d) => d.prep_minutes))
           : 20;
@@ -154,8 +164,8 @@ export async function searchRestaurants(user: IUser, filters: SearchRestaurantsF
     if (injectionDetected) anyInjection = true;
 
     const avgPrice =
-      matchingDishes.length > 0
-        ? Math.round(matchingDishes.reduce((s, d) => s + d.price, 0) / matchingDishes.length)
+      sortedDishes.length > 0
+        ? Math.round(sortedDishes.reduce((s, d) => s + d.price, 0) / sortedDishes.length)
         : 0;
 
     results.push({
@@ -170,11 +180,12 @@ export async function searchRestaurants(user: IUser, filters: SearchRestaurantsF
       price_band: r.price_band,
       eta_mins,
       avg_safe_dish_price: avgPrice,
-      matching_safe_dishes_count: matchingDishes.length,
-      sample_dishes: matchingDishes.slice(0, 3).map((d) => ({
+      matching_safe_dishes_count: sortedDishes.length,
+      sample_dishes: sortedDishes.slice(0, 4).map((d) => ({
         id: d.id,
         name: d.name,
         price: d.price,
+        estimated_total_with_fees: d.price + DELIVERY_FEE + Math.round(d.price * TAX_RATE),
         veg_type: d.veg_type,
         jain_friendly: d.jain_friendly,
         spice_level: d.spice_level,
